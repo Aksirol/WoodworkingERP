@@ -1,9 +1,9 @@
 import customtkinter as ctk
 from database import init_db
+from ui_materials import MaterialsFrame
 
-# Налаштування зовнішнього вигляду CustomTkinter
-ctk.set_appearance_mode("System")  # "System", "Dark", "Light"
-ctk.set_default_color_theme("green")  # Підійде для деревообробного підприємства
+ctk.set_appearance_mode("System")
+ctk.set_default_color_theme("green")
 
 
 class MainWindow(ctk.CTk):
@@ -14,19 +14,29 @@ class MainWindow(ctk.CTk):
         self.geometry("1024x768")
         self.minsize(800, 600)
 
-        # Тимчасовий напис для перевірки Фази 1
-        self.label = ctk.CTkLabel(
-            self,
-            text="Головне вікно системи\nБаза даних успішно ініціалізована!",
-            font=ctk.CTkFont(size=24, weight="bold")
-        )
-        self.label.pack(expand=True)
+        # Бокова панель навігації
+        self.sidebar = ctk.CTkFrame(self, width=200, corner_radius=0)
+        self.sidebar.pack(side="left", fill="y")
+
+        self.logo_label = ctk.CTkLabel(self.sidebar, text="Меню", font=ctk.CTkFont(size=20, weight="bold"))
+        self.logo_label.pack(padx=20, pady=(20, 30))
+
+        self.btn_materials = ctk.CTkButton(self.sidebar, text="Склад сировини")
+        self.btn_materials.pack(padx=20, pady=10, fill="x")
+
+        self.btn_orders = ctk.CTkButton(self.sidebar, text="Замовлення (неактивно)", state="disabled")
+        self.btn_orders.pack(padx=20, pady=10, fill="x")
+
+        # Основна область для відображення модулів
+        self.main_content = ctk.CTkFrame(self, corner_radius=0, fg_color="transparent")
+        self.main_content.pack(side="right", fill="both", expand=True)
+
+        # Ініціалізація та відображення модуля складу
+        self.materials_module = MaterialsFrame(self.main_content)
+        self.materials_module.pack(fill="both", expand=True)
 
 
 if __name__ == "__main__":
-    # 1. Ініціалізуємо БД перед запуском UI
     init_db()
-
-    # 2. Запускаємо головне вікно
     app = MainWindow()
     app.mainloop()
