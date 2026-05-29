@@ -100,6 +100,82 @@ def get_inventory():
         cursor.execute(query)
         return cursor.fetchall()
 
+# --- DAO для модуля "Замовлення" (Фаза 3) ---
+
+def get_clients():
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, nazva, kontakt, adresa FROM KLIENT ORDER BY nazva")
+        return cursor.fetchall()
+
+def add_client(nazva, kontakt, adresa):
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("INSERT INTO KLIENT (nazva, kontakt, adresa) VALUES (?, ?, ?)",
+                       (nazva, kontakt, adresa))
+        conn.commit()
+        return cursor.lastrowid
+
+def get_products():
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, nazva, typ, opys FROM VYRIB ORDER BY nazva")
+        return cursor.fetchall()
+
+def add_product(nazva, typ, opys):
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("INSERT INTO VYRIB (nazva, typ, opys) VALUES (?, ?, ?)",
+                       (nazva, typ, opys))
+        conn.commit()
+        return cursor.lastrowid
+
+def add_order(klient_id, data):
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("INSERT INTO ZAMOVLENNYA (klient_id, data, status) VALUES (?, ?, 'нове')",
+                       (klient_id, data))
+        conn.commit()
+        return cursor.lastrowid
+
+def get_orders():
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        query = """
+            SELECT z.id, k.nazva, z.data, z.status 
+            FROM ZAMOVLENNYA z
+            JOIN KLIENT k ON z.klient_id = k.id
+            ORDER BY z.id DESC
+        """
+        cursor.execute(query)
+        return cursor.fetchall()
+
+def get_order_items(zamovlennya_id):
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        query = """
+            SELECT p.id, v.nazva, p.kilkist 
+            FROM POZYTSIA p
+            JOIN VYRIB v ON p.vyrib_id = v.id
+            WHERE p.zamovlennya_id = ?
+        """
+        cursor.execute(query, (zamovlennya_id,))
+        return cursor.fetchall()
+
+def add_order_item(zamovlennya_id, vyrib_id, kilkist):
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("INSERT INTO POZYTSIA (zamovlennya_id, vyrib_id, kilkist) VALUES (?, ?, ?)",
+                       (zamovlennya_id, vyrib_id, kilkist))
+        conn.commit()
+
+def update_order_status(order_id, new_status):
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE ZAMOVLENNYA SET status = ? WHERE id = ?", (new_status, order_id))
+        conn.commit()
+
+
 if __name__ == "__main__":
     # Для перевірки працездатності модуля окремо
     init_db()
