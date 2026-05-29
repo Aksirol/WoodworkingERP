@@ -1,0 +1,22 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Віртуальне середовище
+venv/
+env/
+.env
+
+# PyCharm / JetBrains IDE
+.idea/
+
+# Бази даних SQLite (щоб не комітити робочі та тестові дані)
+*.db
+*.sqlite3
+woodworking.db
+test_woodworking.db
+
+# OS files
+.DS_Store
+Thumbs.db
