@@ -264,6 +264,34 @@ def get_expenses(vyrobnytstvo_id):
         """, (vyrobnytstvo_id,))
         return cursor.fetchall()
 
+
+# --- DAO для модуля "Звіти" (Фаза 5) ---
+
+def get_completed_orders_report(year_month=None):
+    """
+    Повертає перелік виконаних замовлень із деталізацією.
+    year_month: рядок у форматі 'YYYY-MM' (наприклад, '2026-05') для фільтрації.
+    """
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        query = """
+            SELECT z.id, k.nazva, z.data, v.nazva, p.kilkist
+            FROM ZAMOVLENNYA z
+            JOIN KLIENT k ON z.klient_id = k.id
+            JOIN POZYTSIA p ON z.id = p.zamovlennya_id
+            JOIN VYRIB v ON p.vyrib_id = v.id
+            WHERE z.status = 'виконано'
+        """
+        params = []
+        if year_month:
+            # Використовуємо LIKE для пошуку за роком і місяцем
+            query += " AND z.data LIKE ?"
+            params.append(f"{year_month}%")
+
+        query += " ORDER BY z.data DESC"
+        cursor.execute(query, params)
+        return cursor.fetchall()
+
 if __name__ == "__main__":
     # Для перевірки працездатності модуля окремо
     init_db()
