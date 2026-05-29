@@ -176,6 +176,94 @@ def update_order_status(order_id, new_status):
         conn.commit()
 
 
+# --- DAO для модуля "Виробництво" (Фаза 4) ---
+
+def get_active_positions():
+    """Повертає позиції із замовлень зі статусом 'у виробництві'."""
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        query = """
+            SELECT p.id, z.id, v.nazva, p.kilkist, vr.id, vr.status
+            FROM POZYTSIA p
+            JOIN ZAMOVLENNYA z ON p.zamovlennya_id = z.id
+            JOIN VYRIB v ON p.vyrib_id = v.id
+            LEFT JOIN VYROBNYTSTVO vr ON p.id = vr.pozytsia_id
+            WHERE z.status = 'у виробництві'
+        """
+        cursor.execute(query)
+        return cursor.fetchall()
+
+
+def start_production(pozytsia_id, data_pochatku):
+    """Відкриває виробниче завдання (TC-4.1, TC-4.2)."""
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        # Перевірка на дублювання завдання
+        cursor.execute("SELECT id FROM VYROBNYTSTVO WHERE pozytsia_id = ?", (pozytsia_id,))
+        if cursor.fetchone():
+            raise ValueError("Для цієї позиції вже є активне завдання")
+
+        cursor.execute("INSERT INTO VYROBNYTSTVO (pozytsia_id, data_pochatku) VALUES (?, ?)",
+                       (pozytsia_id, data_pochatku))
+        conn.commit()
+
+
+def add_expense(vyrobnytstvo_id, material_id, kilkist):
+    """Списання матеріалу з перевіркою залишку (TC-4.3, TC-4.4)."""
+    inventory = get_inventory()
+    # Знаходимо поточний залишок потрібного матеріалу
+    zalyshok = next((item[4] for item in inventory if item[0] == material_id), 0)
+
+    if kilkist > zalyshok:
+        raise ValueError("Недостатньо матеріалу на складі")
+
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("INSERT INTO VYTRATY (vyrobnytstvo_id, material_id, kilkist) VALUES (?, ?, ?)",
+                       (vyrobnytstvo_id, material_id, kilkist))
+        conn.commit()
+
+
+def complete_production(vyrobnytstvo_id, data_kintsia):
+    """Закриття завдання та автооновлення статусу замовлення (TC-4.5, TC-4.6)."""
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE VYROBNYTSTVO SET status='виконано', data_kintsia=? WHERE id=?",
+                       (data_kintsia, vyrobnytstvo_id))
+
+        # Отримуємо ID замовлення, до якого належить це завдання
+        cursor.execute(
+            "SELECT zamovlennya_id FROM POZYTSIA WHERE id = (SELECT pozytsia_id FROM VYROBNYTSTVO WHERE id=?)",
+            (vyrobnytstvo_id,))
+        order_row = cursor.fetchone()
+        if not order_row: return
+        order_id = order_row[0]
+
+        # Перевіряємо, чи залишились невиконані позиції в цьому замовленні
+        cursor.execute("""
+            SELECT COUNT(*) FROM POZYTSIA p
+            LEFT JOIN VYROBNYTSTVO vr ON p.id = vr.pozytsia_id
+            WHERE p.zamovlennya_id = ? AND (vr.status IS NULL OR vr.status != 'виконано')
+        """, (order_id,))
+
+        # Якщо невиконаних позицій немає (0), закриваємо замовлення
+        if cursor.fetchone()[0] == 0:
+            cursor.execute("UPDATE ZAMOVLENNYA SET status='виконано' WHERE id=?", (order_id,))
+        conn.commit()
+
+
+def get_expenses(vyrobnytstvo_id):
+    """Повертає витрати матеріалів за конкретним завданням (TC-4.7)."""
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT v.id, m.nazva, v.kilkist, m.odynytsia 
+            FROM VYTRATY v
+            JOIN MATERIAL m ON v.material_id = m.id
+            WHERE v.vyrobnytstvo_id = ?
+        """, (vyrobnytstvo_id,))
+        return cursor.fetchall()
+
 if __name__ == "__main__":
     # Для перевірки працездатності модуля окремо
     init_db()
